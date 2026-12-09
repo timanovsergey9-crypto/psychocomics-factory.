@@ -7,9 +7,13 @@
   "hero": {
     "name": "Марк",
     "description": "один и тот же молодой мужчина около 27 лет, короткие тёмные волосы, выразительные брови, простая тёмная одежда без логотипов, спокойные узнаваемые черты лица",
-    "continuity": "Во всех кадрах один и тот же Марк: сохраняй возраст, причёску, черты лица и одежду. Кинематографичный графический роман, выразительная мимика, реалистичная рисованная иллюстрация."
+    "continuity": "Во всех кадрах один и тот же Марк: сохраняй возраст, причёску, черты лица и одежду. Кинематографичный графический роман, выразительная мимика, реалистичная рисованная иллюстрация.",
+    "description_en": "Mark, the same young man in every frame: about 27 years old, short dark hair, expressive dark eyebrows, light stubble, calm distinctive face, plain dark charcoal sweater without logos, slim build",
+    "continuity_en": "Keep exactly the same character in every image: same age, same face, same hairstyle, same clothes."
   },
   "art_style": "современный кинематографичный психологический графический роман, глубокие почти чёрные тени, тёплый приглушённый оранжевый контровой свет, ограниченная палитра чёрный графит и янтарный, выразительные эмоции, чистая композиция, без букв, без текста, без водяных знаков",
+  "art_style_en": "modern cinematic psychological graphic novel illustration, deep near-black shadows, warm muted orange rim light, limited palette of graphite black and amber, expressive emotions, clean composition, vertical 4:5 framing, main subject centered in the upper two thirds, calm dark empty space in the lower third",
+  "negative_en": "No text, no letters, no words, no captions, no speech bubbles, no watermark, no logo.",
   "topics": [
     "прокрастинация и страх начать",
     "личные границы",
