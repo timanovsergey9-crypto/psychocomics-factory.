@@ -1,0 +1,93 @@
+name: Daily comic
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Создать выпуск заново, даже если за сегодня он уже есть"
+        type: boolean
+        default: false
+      publish:
+        description: "Публиковать в Instagram (если заданы секреты)"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 9 * * *"   # 09:00 UTC = 12:00 по Москве
+permissions:
+  contents: write
+concurrency:
+  group: daily-comic
+  cancel-in-progress: false
+jobs:
+  create-comic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          pip install -r requirements.txt
+      - name: Preflight Instagram (token and account ID)
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+        run: python comic_factory.py preflight
+      - name: Generate comic
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          IMAGE_PROVIDERS: ${{ vars.IMAGE_PROVIDERS }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+        run: python comic_factory.py generate
+      - name: Upload slides as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comic-${{ github.run_id }}
+          path: output/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Commit slides to repository
+        run: |
+          git config user.name "comic-factory[bot]"
+          git config user.email "comic-factory[bot]@users.noreply.github.com"
+          if [ -d output ]; then mkdir -p published && cp -R output/. published/; fi
+          git add published/ || true
+          if git diff --cached --quiet; then
+            echo "Нечего коммитить"
+          else
+            git commit -m "Add daily comic $(date -u +%F)"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "IMAGE_REF=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Publish Instagram carousel (skips if credentials are absent)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+        run: python comic_factory.py publish
+      - name: Save publication receipt
+        if: always()
+        run: |
+          D="output/$(date -u +%F)"
+          if [ -f "$D/instagram.json" ]; then
+            mkdir -p "published/$(date -u +%F)"
+            cp "$D/instagram.json" "published/$(date -u +%F)/instagram.json"
+            git add published/
+            git commit -m "Receipt for $(date -u +%F)" || true
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
