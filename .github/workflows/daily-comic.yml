@@ -1,0 +1,48 @@
+name: Daily comic
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * *"
+permissions:
+  contents: write
+jobs:
+  create-comic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          pip install -r requirements.txt
+      - name: Generate comic
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: python comic_factory.py
+      - name: Commit generated publication assets
+        run: |
+          git config user.name "comic-factory[bot]"
+          git config user.email "comic-factory[bot]@users.noreply.github.com"
+          mkdir -p published
+          cp -R output/* published/
+          git add published/
+          git diff --cached --quiet || git commit -m "Add daily comic $(date -u +%F)"
+          git push
+      - name: Publish Instagram carousel
+        if: ${{ secrets.IG_USER_ID != '' && secrets.META_ACCESS_TOKEN != '' }}
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+          PUBLISH_NOW: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -c "from comic_factory import *; d=json.loads((DEST/'post.json').read_text(encoding='utf-8')); publish_instagram([DEST/f'slide_{i}.jpg' for i in range(1,8)], d['caption'])"
